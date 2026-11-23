@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Portions derived from Omarchy's MIT-licensed agent widget — Copyright (c) David Heinemeier Hansson
+// Copyright (c) 2026 nertwork
+
 import QtQuick
 import Quickshell.Io
 
