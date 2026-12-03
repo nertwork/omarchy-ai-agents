@@ -40,7 +40,12 @@ import urllib.parse
 import urllib.request
 
 MODEL_MAP = {
+    "MODEL_GOOGLE_GEMINI_4_NEON": "gemini-4-neon",
     "MODEL_GOOGLE_GEMINI_4_ARGON": "gemini-4-argon",
+    "MODEL_GOOGLE_GEMINI_4_CARBON": "gemini-4-carbon",
+    "MODEL_GOOGLE_GEMINI_4_HYDROGEN": "gemini-4-hydrogen",
+    "MODEL_CLAUDE_5_5_OPUS": "claude-opus-5-5",
+    "MODEL_CLAUDE_5_5_SONNET": "claude-sonnet-5-5",
     "MODEL_GOOGLE_GEMINI_PRO_3_1": "gemini-3.1-pro-high",
     "MODEL_GOOGLE_GEMINI_PRO_3_1_LOW": "gemini-3.1-pro-low",
     "MODEL_GOOGLE_GEMINI_PRO_3": "gemini-3-pro",
@@ -61,10 +66,30 @@ MODEL_MAP = {
 
 # Best-guess Vertex AI / Anthropic pricing per 1M tokens: (uncached_input, output, cache_read)
 COST_PER_M = {
-    "gemini-4-argon": (1.25, 10.0, 0.125),
-    "gemini-4-argon-high": (1.25, 10.0, 0.125),
-    "gemini-4-argon-medium": (1.25, 10.0, 0.125),
-    "gemini-4-argon-low": (1.25, 10.0, 0.125),
+    "gemini-4-neon": (3.00, 15.0, 0.15),
+    "gemini-4-neon-xhigh": (3.00, 15.0, 0.15),
+    "gemini-4-neon-high": (3.00, 15.0, 0.15),
+    "gemini-4-neon-medium": (3.00, 15.0, 0.15),
+    "gemini-4-neon-low": (3.00, 15.0, 0.15),
+    "gemini-4-argon": (2.00, 12.0, 0.20),
+    "gemini-4-argon-high": (2.00, 12.0, 0.20),
+    "gemini-4-argon-medium": (2.00, 12.0, 0.20),
+    "gemini-4-argon-low": (2.00, 12.0, 0.20),
+    "gemini-4-carbon": (2.50, 15.0, 0.25),
+    "gemini-4-carbon-high": (2.50, 15.0, 0.25),
+    "gemini-4-carbon-medium": (2.50, 15.0, 0.25),
+    "gemini-4-carbon-low": (2.50, 15.0, 0.25),
+    "gemini-4-hydrogen": (1.50, 7.50, 0.15),
+    "gemini-4-hydrogen-xhigh": (1.50, 7.50, 0.15),
+    "gemini-4-hydrogen-high": (1.50, 7.50, 0.15),
+    "gemini-4-hydrogen-medium": (1.50, 7.50, 0.15),
+    "gemini-4-hydrogen-low": (1.50, 7.50, 0.15),
+    "claude-opus-5-5": (5.0, 25.0, 0.50),
+    "claude-opus-5-5-medium": (5.0, 25.0, 0.50),
+    "claude-opus-5-5-low": (5.0, 25.0, 0.50),
+    "claude-sonnet-5-5": (3.0, 15.0, 0.30),
+    "claude-sonnet-5-5-medium": (3.0, 15.0, 0.30),
+    "claude-sonnet-5-5-low": (3.0, 15.0, 0.30),
     "gemini-3.1-pro": (1.25, 10.0, 0.125),
     "gemini-3.1-pro-high": (1.25, 10.0, 0.125),
     "gemini-3.1-pro-low": (1.25, 10.0, 0.125),
@@ -135,6 +160,14 @@ def _cost_rates(model_id: str) -> tuple[float, float, float]:
     m = (model_id or "").lower()
     if m in COST_PER_M:
         return COST_PER_M[m]
+    if "hydrogen" in m:
+        return (1.50, 7.50, 0.15)
+    if "carbon" in m:
+        return (2.50, 15.0, 0.25)
+    if "neon" in m:
+        return (3.00, 15.0, 0.15)
+    if "argon" in m:
+        return (2.00, 12.0, 0.20)
     if "flash-lite" in m or "lite" in m:
         return (0.075, 0.30, 0.0075)
     if "flash" in m:
@@ -1599,7 +1632,7 @@ def _build_agy_record(
         )
     )
     st_cfg = json.loads(st_p.read_text(encoding="utf-8")) if st_p.exists() else {}
-    act_mod = st_cfg.get("model", "gemini-3.1-pro-high")
+    act_mod = st_cfg.get("model", "gemini-4-neon-medium")
     if model_quotas:
         act_mod = model_quotas[0]["model"]
     pri_proj = scoped_projs[0] if scoped_projs else meta["primary_proj"]

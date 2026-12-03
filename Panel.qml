@@ -51,7 +51,7 @@ Ui.Panel {
     id: emptyUsage
     property var currentProvider: null
     property var enabledProviders: []
-    property var providersByGroup: []
+    function providersByGroup(groupName) { return [] }
     property var effectiveSettings: ({})
     property int selectedIndex: 0
     property bool showCombinedView: false
@@ -1587,7 +1587,7 @@ Ui.Panel {
             subtitle: "Enable Antigravity modules across Personal (Homelab), Org (Cloud), and Enterprise (Work / Sandbox)."
 
             Repeater {
-              model: root.usage.providersByGroup("agy")
+              model: (root.usage && typeof root.usage.providersByGroup === "function") ? root.usage.providersByGroup("agy") : []
               delegate: SettingsToggleRow {
                 required property var modelData
                 label: modelData.displayName
@@ -1604,7 +1604,7 @@ Ui.Panel {
             subtitle: "Enable secondary/work Claude profile and/or primary personal Claude (~/.claude)."
 
             Repeater {
-              model: root.usage.providersByGroup("claude")
+              model: (root.usage && typeof root.usage.providersByGroup === "function") ? root.usage.providersByGroup("claude") : []
               delegate: SettingsToggleRow {
                 required property var modelData
                 label: modelData.displayName
@@ -1621,7 +1621,7 @@ Ui.Panel {
             subtitle: "Optional local CLI and IDE coding assistants."
 
             Repeater {
-              model: root.usage.providersByGroup("other")
+              model: (root.usage && typeof root.usage.providersByGroup === "function") ? root.usage.providersByGroup("other") : []
               delegate: SettingsToggleRow {
                 required property var modelData
                 label: modelData.displayName

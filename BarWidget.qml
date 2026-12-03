@@ -41,7 +41,7 @@ Ui.BarWidget {
     id: emptyUsage
     property var currentProvider: null
     property var enabledProviders: []
-    property var providersByGroup: []
+    function providersByGroup(groupName) { return [] }
     property var effectiveSettings: ({})
     property int selectedIndex: 0
     property bool showCombinedView: false
