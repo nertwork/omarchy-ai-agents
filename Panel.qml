@@ -644,6 +644,82 @@ Ui.Panel {
       clip: true
 
       // =======================================================================
+      // 0. CIRCUIT BREAKER ALERT BANNER (when AGY sessions are frozen)
+      // =======================================================================
+      Rectangle {
+        id: circuitBreakerBanner
+        readonly property var cbState: usage.circuitBreaker || ({ tripped: false, frozenCount: 0, frozen: [] })
+        readonly property var frozenItems: cbState.frozen instanceof Array ? cbState.frozen : []
+        visible: !root.showSettings && usage.isCircuitBreakerTripped === true
+        width: parent.width
+        implicitHeight: cbBannerCol.implicitHeight + Style.space(16)
+        radius: Style.cornerRadius
+        color: Qt.rgba(root.urgentColor.r, root.urgentColor.g, root.urgentColor.b, 0.16)
+        border.width: 1
+        border.color: Qt.rgba(root.urgentColor.r, root.urgentColor.g, root.urgentColor.b, 0.65)
+
+        Column {
+          id: cbBannerCol
+          anchors.fill: parent
+          anchors.margins: Style.space(8)
+          spacing: Style.space(5)
+
+          Row {
+            width: parent.width
+            spacing: Style.space(6)
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: "CIRCUIT BREAKER TRIPPED"
+              color: root.urgentColor
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              font.weight: Font.Bold
+              font.letterSpacing: 0.6
+            }
+
+            BadgePill {
+              anchors.verticalCenter: parent.verticalCenter
+              text: String(usage.circuitBreakerFrozenCount || circuitBreakerBanner.frozenItems.length) + " frozen"
+              textColor: root.urgentColor
+              pillFill: Qt.rgba(root.urgentColor.r, root.urgentColor.g, root.urgentColor.b, 0.22)
+              pillBorder: Qt.rgba(root.urgentColor.r, root.urgentColor.g, root.urgentColor.b, 0.60)
+            }
+          }
+
+          Repeater {
+            model: circuitBreakerBanner.frozenItems.slice(0, 5)
+
+            delegate: Text {
+              required property var modelData
+              width: cbBannerCol.width
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              color: root.fgColor
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              text: "PID " + String(modelData.pid || "?")
+                + (modelData.profile ? (" · " + String(modelData.profile)) : "")
+                + (modelData.tmuxPane ? (" · pane " + String(modelData.tmuxPane)) : "")
+                + (modelData.hourlyUsd !== undefined ? (" · " + usage.formatUsd(modelData.hourlyUsd, false) + "/hr") : "")
+                + (modelData.reason ? (" — " + String(modelData.reason)) : (modelData.rule ? (" — " + String(modelData.rule)) : ""))
+            }
+          }
+
+          Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: root.mutedColor
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            text: "Recover: agy-cb status  |  agy-cb resume <pid> [--snooze 2h]  |  agy-cb kill <pid>"
+          }
+        }
+      }
+
+      // =======================================================================
       // 1. TOP AGGREGATE / OVERVIEW BANNER
       // =======================================================================
       Rectangle {

@@ -20,6 +20,7 @@ Item {
   readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (homeDir + "/.config")
   readonly property string usageDir: stateHome + "/omarchy/agents/usage"
   readonly property string legacyUsageDir: stateHome + "/omarchy/agent-usage"
+  readonly property string circuitBreakerPath: stateHome + "/omarchy/agents/circuit-breaker.json"
   readonly property string stateSettingsPath: stateHome + "/omarchy/settings/nertwork.agents.json"
   readonly property string profilesConfigPath: configHome + "/omarchy/agents/profiles.json"
   readonly property string legacyAgentsConfigPath: configHome + "/omarchy/agents.json"
@@ -376,6 +377,7 @@ Item {
 
   property var discoveredFileIds: []
   property var rawPayloads: ({})
+  property var circuitBreakerFileData: null
   property bool refreshing: false
   readonly property alias isRefreshing: root.refreshing
   property bool refreshQueued: false
@@ -522,6 +524,49 @@ Item {
     }
     onFileChanged: reload()
   }
+
+  FileView {
+    id: circuitBreakerFileView
+    path: root.circuitBreakerPath
+    watchChanges: true
+    printErrors: false
+    onLoaded: {
+      try {
+        var parsed = JSON.parse(text())
+        if (parsed && typeof parsed === "object") {
+          root.circuitBreakerFileData = parsed
+          root.lastRefreshEpochMs = Date.now()
+        }
+      } catch (e) {}
+    }
+    onLoadFailed: function(error) {
+      if (error === FileViewError.FileNotFound) {
+        root.circuitBreakerFileData = null
+      }
+    }
+    onFileChanged: reload()
+  }
+
+  readonly property var circuitBreaker: {
+    var src = root.circuitBreakerFileData
+      ? root.circuitBreakerFileData
+      : (root.summaryPayload && root.summaryPayload.circuitBreaker ? root.summaryPayload.circuitBreaker : null)
+    if (!src || typeof src !== "object") {
+      return { tripped: false, frozenCount: 0, frozen: [] }
+    }
+    var frozenList = src.frozen instanceof Array ? src.frozen : []
+    var count = Number(src.frozenCount !== undefined ? src.frozenCount : frozenList.length)
+    if (isNaN(count) || count < 0) count = frozenList.length
+    return {
+      tripped: !!src.tripped || count > 0,
+      frozenCount: count,
+      frozen: frozenList,
+      updatedAt: String(src.updatedAt || ""),
+      monitoredPids: Number(src.monitoredPids || 0)
+    }
+  }
+  readonly property int circuitBreakerFrozenCount: Number(root.circuitBreaker.frozenCount || 0)
+  readonly property bool isCircuitBreakerTripped: !!root.circuitBreaker.tripped && root.circuitBreakerFrozenCount > 0
 
   // Build list of JSON files to watch in ~/.local/state/omarchy/agents/usage/
   readonly property var watchedFileIds: {
@@ -1027,6 +1072,7 @@ Item {
       }
     }
     summaryFileView.reload()
+    circuitBreakerFileView.reload()
   }
 
   function rescanFiles() {
@@ -1054,6 +1100,25 @@ Item {
 
   readonly property string barTooltipText: {
     if (root.enabledProviders.length === 0) return "AI Agents · No modules enabled"
+    var cbPrefix = ""
+    if (root.isCircuitBreakerTripped) {
+      var frozenItems = root.circuitBreaker.frozen || []
+      var parts = []
+      for (var fi = 0; fi < frozenItems.length && fi < 3; fi++) {
+        var it = frozenItems[fi]
+        var label = "PID " + String(it.pid || "?")
+        if (it.tmuxPane && String(it.tmuxPane).trim() !== "") {
+          label += " (" + String(it.tmuxPane).trim() + ")"
+        }
+        parts.push(label)
+      }
+      if (frozenItems.length > 3) {
+        parts.push("+" + (frozenItems.length - 3) + " more")
+      }
+      cbPrefix = "[CIRCUIT BREAKER] " + root.circuitBreakerFrozenCount + " frozen"
+        + (parts.length > 0 ? (": " + parts.join(", ")) : "")
+        + " · run: agy-cb status  |  "
+    }
     var scopePrefix = root.localhostOnly ? "Localhost Total" : "5-Node Total"
     var quotaNote = root.dailyQuotaUsd > 0
       ? (" · Quota " + root.formatUsd(root.dailyQuotaUsd, true) + "/day" + (root.isOverDailyQuota ? " [OVER QUOTA]" : ""))
@@ -1065,9 +1130,9 @@ Item {
       + " · Org 30d: " + root.formatUsd(root.workVsPersonalTotals.org30dCostUsd, false)
       + " · Personal 30d: " + root.formatUsd(root.workVsPersonalTotals.personal30dCostUsd, false) + "]"
     if (root.currentProvider) {
-      return root.currentProvider.shortLabel + " (Today " + root.formatUsd(root.currentProvider.todayCostUsd, false) + " · 30d " + root.formatUsd(root.currentProvider.thirtyDayCostUsd, false) + ")  |  " + totalLine
+      return cbPrefix + root.currentProvider.shortLabel + " (Today " + root.formatUsd(root.currentProvider.todayCostUsd, false) + " · 30d " + root.formatUsd(root.currentProvider.thirtyDayCostUsd, false) + ")  |  " + totalLine
     }
-    return totalLine
+    return cbPrefix + totalLine
   }
 
   function providersByGroup(groupName) {
@@ -1104,6 +1169,8 @@ Item {
       dailyQuotaUsd: root.dailyQuotaUsd,
       overDailyQuota: root.isOverDailyQuota,
       barOverDailyQuota: root.isBarOverDailyQuota,
+      circuitBreakerTripped: root.isCircuitBreakerTripped,
+      circuitBreaker: root.circuitBreaker,
       showAggregatedSummary: root.showAggregatedSummary,
       barDisplayMode: root.barDisplayMode,
       barCostLabel: root.barCostLabel,

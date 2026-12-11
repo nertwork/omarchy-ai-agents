@@ -27,6 +27,10 @@ A comprehensive, native Omarchy status bar panel and widget for tracking AI codi
   - **Claude Code**: Live 5-hour rolling session window and 7-day weekly rate limits with reset countdowns, daily prompt and session token totals, model cost attribution, and top workspace breakdowns.
   - **OpenAI Codex**: Live primary window (5h) and secondary window (7d weekly) limits via non-blocking local RPC, daily session counts, and model breakdown.
   - **GitHub Copilot & Grok CLI**: Local CLI session tracking, daily prompt and token totals, 7-day history bars, and model breakdown.
+- **AGY Circuit-Breaker Monitoring**:
+  - Watches `~/.local/state/omarchy/agents/circuit-breaker.json` (also embedded in `bin/collector.py` summary payloads) to detect frozen Antigravity sessions.
+  - Highlights the top bar badge in urgent red with a `CB:<count>` indicator (e.g. `CB:1 · $12.34`, or `CB:1` even in icon-only mode) and a tooltip listing frozen PIDs/panes.
+  - Displays a **CIRCUIT BREAKER TRIPPED** banner at the top of the popup panel with frozen session details (PID, profile, tmux pane, hourly burn rate, and trigger rule/reason) alongside `agy-cb` recovery commands (`agy-cb status`, `agy-cb resume <pid> [--snooze 2h]`, `agy-cb kill <pid>`).
 - **Native Responsive UI & In-Panel Settings**:
   - Top bar badge with configurable cost window (`Today`, `7d`, or `30d`) and display mode (`Aggregated Localhost Spend`, `Active Tab Spend`, or `Icon Only`).
   - Built-in **Settings Drawer** directly inside the popup panel (gear icon) plus full **OmaSettings** integration (`Settings.qml`).
@@ -198,7 +202,7 @@ To customize labels, GCP projects, config directories, or workspace routing glob
 | **[`nertwork/omarchy-ai-agents`](https://github.com/nertwork/omarchy-ai-agents)** | `nertwork.agents` | Real-time status, rate-limit, and token usage bar panel for AI coding assistants (Claude Code, OpenAI Codex, GitHub Copilot, Grok, Antigravity). |
 | **[`nertwork/omarchy-network-info`](https://github.com/nertwork/omarchy-network-info)** | `nertwork.network-info` | Unified network intelligence, public/LAN IP telemetry, Wi-Fi RSSI, and live interface bandwidth monitor for `omarchy-shell`. |
 | **[`nertwork/omarchy-battery-health`](https://github.com/nertwork/omarchy-battery-health)** | `nertwork.power` | Battery health diagnostics, 80% charge threshold limiting, and real-time power draw analytics for Omarchy laptops. |
-| **[`nertwork/omarchy-drawer`](https://github.com/nertwork/omarchy-drawer)** | `nertwork.drawer` | Foldable status bar drawer container for Omarchy widgets with smooth expand/collapse animations. |
+| **[`nertwork/omarchy-drawer`](https://github.com/nertwork/omarchy-drawer)** *(archived)* | `nertwork.drawer` | *(Archived — superseded by Omarchy's native `bar.layout.tray` slide-out)* Foldable status bar drawer container for Omarchy widgets. |
 
 ---
 

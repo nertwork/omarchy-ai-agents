@@ -156,6 +156,39 @@ def limit_window_entry(window: dict | None) -> dict | None:
     }
 
 
+def load_circuit_breaker_state() -> dict:
+    """Read optional AGY circuit breaker state file without failing if absent or malformed."""
+    default = {"tripped": False, "frozenCount": 0, "frozen": []}
+    state_home = Path(os.environ.get("XDG_STATE_HOME") or (Path.home() / ".local" / "state"))
+    cb_path = state_home / "omarchy" / "agents" / "circuit-breaker.json"
+    if not cb_path.exists():
+        return default
+    try:
+        raw = json.loads(cb_path.read_text(encoding="utf-8"))
+    except Exception:
+        return default
+    if not isinstance(raw, dict):
+        return default
+    raw_frozen = raw.get("frozen")
+    frozen = [item for item in raw_frozen if isinstance(item, dict)] if isinstance(raw_frozen, list) else []
+    try:
+        frozen_count = int(raw.get("frozenCount", len(frozen)))
+    except (TypeError, ValueError):
+        frozen_count = len(frozen)
+    if frozen_count < 0:
+        frozen_count = len(frozen)
+    tripped = bool(raw.get("tripped", False)) or frozen_count > 0
+    out = {
+        "tripped": tripped,
+        "frozenCount": frozen_count,
+        "frozen": frozen,
+    }
+    for key in ("updatedAt", "snoozed", "monitoredPids", "profiles"):
+        if key in raw:
+            out[key] = raw[key]
+    return out
+
+
 def _normalize_family_sum(fsum: dict) -> dict:
     out = dict(fsum)
     out["todayTokens"] = int(out.get("todayTokens", out.get("tokensToday", 0)))
@@ -223,6 +256,7 @@ def _build_grand_summary(agy_sum: dict, claude_sum: dict, agy_split: bool, claud
     over_daily_quota = bool(daily_quota_usd > 0 and grand_total["todayCostUsd"] >= daily_quota_usd)
     grand_total["dailyQuotaUsd"] = daily_quota_usd
     grand_total["overDailyQuota"] = over_daily_quota
+    circuit_breaker = load_circuit_breaker_state()
     return {
         "schemaVersion": 2,
         "updatedAt": now_iso,
@@ -230,6 +264,7 @@ def _build_grand_summary(agy_sum: dict, claude_sum: dict, agy_split: bool, claud
         "localhostOnly": localhost_only,
         "dailyQuotaUsd": daily_quota_usd,
         "overDailyQuota": over_daily_quota,
+        "circuitBreaker": circuit_breaker,
         "splitProfiles": bool(agy_split or claude_split),
         "agySplitProfiles": bool(agy_split),
         "claudeSplitProfiles": bool(claude_split),

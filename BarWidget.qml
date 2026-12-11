@@ -57,6 +57,9 @@ Ui.BarWidget {
     property bool isOverDailyQuota: false
     property bool isActiveProviderOverDailyQuota: false
     property bool isBarOverDailyQuota: false
+    property var circuitBreaker: ({ tripped: false, frozenCount: 0, frozen: [] })
+    property int circuitBreakerFrozenCount: 0
+    property bool isCircuitBreakerTripped: false
     property bool isRefreshing: false
     property bool refreshing: false
     property real aggregatedTotalTodayCost: 0
@@ -117,14 +120,22 @@ Ui.BarWidget {
   }
 
   readonly property string barCostLabel: {
-    if (!usage.showBarCost || usage.barDisplayMode === "icon" || root.vertical) return ""
-    return usage.formatUsd(displayCostValue, true)
+    if (root.vertical) return ""
+    var cbTripped = usage.isCircuitBreakerTripped === true
+    var cbCount = Number(usage.circuitBreakerFrozenCount || 0)
+    if (!usage.showBarCost || usage.barDisplayMode === "icon") {
+      return cbTripped ? ("CB:" + cbCount) : ""
+    }
+    var costText = usage.formatUsd(displayCostValue, true)
+    return cbTripped ? ("CB:" + cbCount + " · " + costText) : costText
   }
 
   readonly property string barTooltip: usage.barTooltipText
   readonly property bool isOverDailyQuota: usage.isBarOverDailyQuota !== undefined
     ? !!usage.isBarOverDailyQuota
     : (Number(usage.dailyQuotaUsd || 0) > 0 && Number(usage.aggregatedTotalTodayCost || 0) >= Number(usage.dailyQuotaUsd || 50))
+  readonly property bool isCircuitBreakerTripped: usage.isCircuitBreakerTripped === true
+  readonly property bool isBarUrgent: root.isOverDailyQuota || root.isCircuitBreakerTripped
   readonly property color rawFgColor: (bar && bar.foreground) ? bar.foreground : Commons.Color.foreground
   readonly property color fgColor: Qt.rgba(
     Math.min(1.0, rawFgColor.r + (1.0 - rawFgColor.r) * 0.42),
@@ -210,7 +221,7 @@ Ui.BarWidget {
     }
 
     Rectangle {
-      visible: root.isOverDailyQuota && !root.vertical && root.barCostLabel !== ""
+      visible: root.isBarUrgent && !root.vertical && root.barCostLabel !== ""
       anchors.centerIn: parent
       width: contentRow.implicitWidth + Style.space(12)
       height: Math.min(parent.height - Style.space(4), Style.space(22))
@@ -230,7 +241,7 @@ Ui.BarWidget {
         renderType: Text.NativeRendering
         anchors.verticalCenter: parent.verticalCenter
         text: "󱚣"
-        color: root.isOverDailyQuota ? root.urgentColor : (button.active && button.useActiveColor ? button.activeColor : root.fgColor)
+        color: root.isBarUrgent ? root.urgentColor : (button.active && button.useActiveColor ? button.activeColor : root.fgColor)
         font.family: Style.font.family
         font.pixelSize: Style.bar.iconFont
       }
@@ -241,10 +252,10 @@ Ui.BarWidget {
         renderType: Text.NativeRendering
         anchors.verticalCenter: parent.verticalCenter
         text: root.barCostLabel
-        color: root.isOverDailyQuota ? "#ff9494" : (button.active && button.useActiveColor ? button.activeColor : root.fgColor)
+        color: root.isBarUrgent ? "#ff9494" : (button.active && button.useActiveColor ? button.activeColor : root.fgColor)
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
-        font.weight: root.isOverDailyQuota ? Font.Bold : Font.DemiBold
+        font.weight: root.isBarUrgent ? Font.Bold : Font.DemiBold
       }
     }
   }
